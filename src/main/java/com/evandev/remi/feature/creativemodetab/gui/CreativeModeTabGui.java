@@ -19,6 +19,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 
+import java.lang.ref.WeakReference;
 import java.util.List;
 
 import static com.evandev.remi.feature.creativemodetab.CreativeModeTabManager.getTotalTabCount;
@@ -34,10 +35,16 @@ public class CreativeModeTabGui {
     private static final ImageButton buttonNext;
     public static int tabCount = 0;
     public static boolean showScrollButtons = false;
-    private static Screen screen;
+    private static WeakReference<Screen> screen = new WeakReference<>(null);
     private static final ItemTabManager tabManager = new ItemTabManager(
-            it -> screen.addRenderableWidget(it),
-            it -> screen.removeWidget(it));
+            it -> {
+                Screen s = screen.get();
+                if (s != null) s.addRenderableWidget(it);
+            },
+            it -> {
+                Screen s = screen.get();
+                if (s != null) s.removeWidget(it);
+            });
     public static final ItemTabNavigationBar topTabNavigationBar = new ItemTabNavigationBar(tabManager, false, false);
     public static final ItemTabNavigationBar leftTabNavigationBar = new ItemTabNavigationBar(tabManager, true, false);
     public static final ItemTabNavigationBar rightTabNavigationBar = new ItemTabNavigationBar(tabManager, true, true);
@@ -209,10 +216,10 @@ public class CreativeModeTabGui {
     }
 
     public static void initialize(Screen s) {
-        screen = s;
+        screen = new WeakReference<>(s);
         for (AbstractWidget widget : getWidgets()) {
-            screen.removeWidget(widget);
-            screen.addRenderableWidget(widget);
+            s.removeWidget(widget);
+            s.addRenderableWidget(widget);
         }
         onLayout();
     }
