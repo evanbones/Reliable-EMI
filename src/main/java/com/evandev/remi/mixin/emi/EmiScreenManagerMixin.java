@@ -208,6 +208,7 @@ public abstract class EmiScreenManagerMixin {
         } else {
             search.setY(screen.height - 21 - 21 + ReliableEmiConfig.searchWidgetTopOffset);
         }
+        search.setY(Math.min(search.getY(), screen.height - search.getHeight() - 1));
         return true;
     }
 
