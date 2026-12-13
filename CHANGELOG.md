@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.0] - 2026-12-13
+
+### Changed
+
+- Items can belong to more than one stack group, searches group them under any group with two or more matches.
+- Searches prefer the stack groups that cover most of their matches, so searching "chest" shows one chests group instead of one per wood type.
+
+### Fixed
+
+- Opening a container screen for the first time no longer freezes the game when the workstation sidebar is not in use, and is much faster when it is.
+
 ## [4.9.3] - 2026-12-11
 
 ### Fixed

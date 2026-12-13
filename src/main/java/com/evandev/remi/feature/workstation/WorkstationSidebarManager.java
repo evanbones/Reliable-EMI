@@ -8,7 +8,11 @@ import dev.emi.emi.api.recipe.VanillaEmiRecipeCategories;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
+import dev.emi.emi.config.EmiConfig;
+import dev.emi.emi.config.SidebarPages;
+import dev.emi.emi.config.SidebarSubpanels;
 import dev.emi.emi.config.SidebarType;
+import dev.emi.emi.handler.CoercedRecipeHandler;
 import dev.emi.emi.registry.EmiRecipeFiller;
 import dev.emi.emi.registry.EmiRecipes;
 import dev.emi.emi.registry.EmiStackList;
@@ -19,6 +23,7 @@ import dev.emi.emi.search.EmiSearch;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Items;
 
@@ -86,6 +91,11 @@ public class WorkstationSidebarManager {
         if (!EmiReloadManager.isLoaded()) {
             return;
         }
+        if (!isWorkstationSidebarConfigured()) {
+            workstationStacks = List.of();
+            hasLastWorkstationScreen = false;
+            return;
+        }
         lastWorkstationScreen = new WeakReference<>(screen);
         hasLastWorkstationScreen = true;
 
@@ -125,16 +135,11 @@ public class WorkstationSidebarManager {
 
         List<EmiRecipeHandler<?>> handlers = (List) EmiRecipeFiller.getAllHandlers(screen);
         if (!handlers.isEmpty()) {
-            for (EmiRecipe r : getCandidateRecipesForScreen(screen)) {
-                if (r.hideCraftable() || r.getOutputs().isEmpty()) {
+            for (EmiRecipe r : getCandidateRecipesForScreen(screen, handlers)) {
+                if (!isSupportedByAny(handlers, r) || r.hideCraftable() || r.getOutputs().isEmpty()) {
                     continue;
                 }
-                for (EmiRecipeHandler<?> handler : handlers) {
-                    if (handler.supportsRecipe(r)) {
-                        set.add(r);
-                        break;
-                    }
-                }
+                set.add(r);
             }
         }
 
@@ -169,9 +174,49 @@ public class WorkstationSidebarManager {
         return craftables;
     }
 
-    private static Collection<EmiRecipe> getCandidateRecipesForScreen(AbstractContainerScreen<?> screen) {
+    private static boolean isSupportedByAny(List<EmiRecipeHandler<?>> handlers, EmiRecipe recipe) {
+        for (EmiRecipeHandler<?> handler : handlers) {
+            if (handler.supportsRecipe(recipe)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWorkstationSidebarConfigured() {
+        if (WORKSTATION == null) {
+            return false;
+        }
+        return hasWorkstationPage(EmiConfig.leftSidebarPages, EmiConfig.leftSidebarSubpanels)
+                || hasWorkstationPage(EmiConfig.rightSidebarPages, EmiConfig.rightSidebarSubpanels)
+                || hasWorkstationPage(EmiConfig.topSidebarPages, EmiConfig.topSidebarSubpanels)
+                || hasWorkstationPage(EmiConfig.bottomSidebarPages, EmiConfig.bottomSidebarSubpanels);
+    }
+
+    private static boolean hasWorkstationPage(SidebarPages pages, SidebarSubpanels subpanels) {
+        if (pages != null) {
+            for (SidebarPages.SidebarPage page : pages.pages) {
+                if (page.type == WORKSTATION) {
+                    return true;
+                }
+            }
+        }
+        if (subpanels != null) {
+            for (SidebarSubpanels.Subpanel subpanel : subpanels.subpanels) {
+                if (subpanel.type == WORKSTATION) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static Collection<EmiRecipe> getCandidateRecipesForScreen(AbstractContainerScreen<?> screen, List<EmiRecipeHandler<?>> handlers) {
         List<EmiRecipeCategory> categories = getRelevantCategoriesForScreen(screen);
         if (categories.isEmpty()) {
+            if (handlers.stream().allMatch(h -> h instanceof CoercedRecipeHandler)) {
+                return EmiRecipes.manager.getRecipes(VanillaEmiRecipeCategories.CRAFTING);
+            }
             return EmiRecipes.manager.getRecipes();
         }
         if (categories.size() == 1) {
@@ -186,7 +231,8 @@ public class WorkstationSidebarManager {
     }
 
     private static List<EmiRecipeCategory> getRelevantCategoriesForScreen(AbstractContainerScreen<?> screen) {
-        MenuType<?> menuType = screen instanceof InventoryScreen ? MenuType.CRAFTING : safeGetMenuType(screen.getMenu());
+        boolean inventoryLike = screen instanceof InventoryScreen || screen.getMenu() instanceof InventoryMenu;
+        MenuType<?> menuType = inventoryLike ? MenuType.CRAFTING : safeGetMenuType(screen.getMenu());
         if (menuType == null) {
             return List.of();
         }

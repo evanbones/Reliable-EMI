@@ -458,147 +458,123 @@ public class StackGroupManager {
     }
 
     public static List<EmiStack> buildGroupedStacks(List<EmiStack> source) {
-        List<EmiStack> result = new ArrayList<>(source.size());
         GroupIndex idx = index;
-        Set<StackGroup> addedGroups = Collections.newSetFromMap(new IdentityHashMap<>());
         IdentityHashMap<StackGroup, List<GroupedEmiStack<EmiStack>>> groupMatches = new IdentityHashMap<>();
-
+        IdentityHashMap<StackGroup, List<EmiStack>> groupMembers = new IdentityHashMap<>();
         for (EmiStack emiStack : source) {
-            List<GroupedEmiStack<EmiStack>> variants = idx.stackToGroupedStacks().get(emiStack);
-            if (variants == null) {
-                List<GroupedEmiStack<EmiStack>> idVariants = idx.itemToGroupedStacks().get(emiStack.getId());
-                if (idVariants == null) continue;
-                variants = new ArrayList<>();
-                for (var v : idVariants) {
-                    if (v.realStack.isEqual(emiStack, Comparison.compareComponents())) variants.add(v);
-                }
-                if (variants.isEmpty()) continue;
-            }
-            for (var grouped : variants) {
+            for (var grouped : variantsOf(idx, emiStack)) {
                 groupMatches.computeIfAbsent(grouped.stackGroup, k -> new ArrayList<>()).add(grouped);
+                groupMembers.computeIfAbsent(grouped.stackGroup, k -> new ArrayList<>()).add(emiStack);
             }
         }
+        IdentityHashMap<EmiStack, StackGroup> assigned = new IdentityHashMap<>();
+        IdentityHashMap<StackGroup, List<GroupedEmiStack<EmiStack>>> formed = assignGroups(groupMatches, groupMembers, assigned);
 
+        List<EmiStack> result = new ArrayList<>(source.size());
+        Set<StackGroup> addedGroups = Collections.newSetFromMap(new IdentityHashMap<>());
         for (EmiStack emiStack : source) {
-            List<GroupedEmiStack<EmiStack>> variants = idx.stackToGroupedStacks().get(emiStack);
-            if (variants == null) {
-                List<GroupedEmiStack<EmiStack>> idVariants = idx.itemToGroupedStacks().get(emiStack.getId());
-                if (idVariants != null) {
-                    variants = new ArrayList<>();
-                    for (var v : idVariants) {
-                        if (v.realStack.isEqual(emiStack, Comparison.compareComponents())) variants.add(v);
-                    }
-                }
-            }
-
-            if (variants == null || variants.isEmpty()) {
+            StackGroup group = assigned.get(emiStack);
+            if (group == null) {
                 result.add(emiStack);
                 continue;
             }
-
-            boolean wasGrouped = false;
-            for (var grouped : variants) {
-                StackGroup group = grouped.stackGroup;
-                List<GroupedEmiStack<EmiStack>> matches = groupMatches.get(group);
-                if (matches == null) continue;
-                if (group.isEnabled && matches.size() >= 2) {
-                    if (addedGroups.add(group)) {
-                        EmiGroupStack cached = idx.groupToGroupStacks().get(group);
-                        if (cached != null && cached.itemsNew.size() == matches.size()) {
-                            result.add(cached);
-                        } else {
-                            result.add(new EmiGroupStack(group, new ArrayList<>(matches)));
-                        }
-                    }
-                    wasGrouped = true;
-                    break;
-                }
+            if (!addedGroups.add(group)) continue;
+            List<GroupedEmiStack<EmiStack>> matches = formed.get(group);
+            EmiGroupStack cached = idx.groupToGroupStacks().get(group);
+            if (cached != null && cached.itemsNew.size() == matches.size()) {
+                result.add(cached);
+            } else {
+                result.add(new EmiGroupStack(group, new ArrayList<>(matches)));
             }
-            if (!wasGrouped) result.add(emiStack);
         }
         return result;
+    }
+
+    private static List<GroupedEmiStack<EmiStack>> variantsOf(GroupIndex idx, EmiStack emiStack) {
+        List<GroupedEmiStack<EmiStack>> variants = idx.stackToGroupedStacks().get(emiStack);
+        if (variants != null) return variants;
+        List<GroupedEmiStack<EmiStack>> idVariants = idx.itemToGroupedStacks().get(emiStack.getId());
+        if (idVariants == null) return List.of();
+        List<GroupedEmiStack<EmiStack>> matched = new ArrayList<>();
+        for (var v : idVariants) {
+            if (v.realStack.isEqual(emiStack, Comparison.compareComponents())) matched.add(v);
+        }
+        return matched;
+    }
+
+    private static <K> IdentityHashMap<StackGroup, List<GroupedEmiStack<EmiStack>>> assignGroups(
+            IdentityHashMap<StackGroup, List<GroupedEmiStack<EmiStack>>> groupMatches,
+            IdentityHashMap<StackGroup, List<K>> groupMembers,
+            IdentityHashMap<K, StackGroup> assigned) {
+        IdentityHashMap<StackGroup, List<GroupedEmiStack<EmiStack>>> formed = new IdentityHashMap<>();
+        if (groupMatches.isEmpty()) return formed;
+        List<StackGroup> order = new ArrayList<>();
+        IdentityHashMap<StackGroup, Double> coverage = new IdentityHashMap<>();
+        for (StackGroup group : stackGroups) {
+            if (!group.isEnabled) continue;
+            List<GroupedEmiStack<EmiStack>> matches = groupMatches.get(group);
+            if (matches == null || matches.size() < 2) continue;
+            EmiGroupStack full = index.groupToGroupStacks().get(group);
+            int total = full == null ? matches.size() : Math.max(full.itemsNew.size(), matches.size());
+            coverage.put(group, (double) matches.size() / total);
+            order.add(group);
+        }
+        order.sort(Comparator.comparingDouble(group -> -coverage.get(group)));
+        for (StackGroup group : order) {
+            List<GroupedEmiStack<EmiStack>> matches = groupMatches.get(group);
+            List<K> members = groupMembers.get(group);
+            List<GroupedEmiStack<EmiStack>> free = new ArrayList<>(matches.size());
+            List<K> freeMembers = new ArrayList<>(matches.size());
+            for (int i = 0; i < matches.size(); i++) {
+                if (assigned.containsKey(members.get(i))) continue;
+                free.add(matches.get(i));
+                freeMembers.add(members.get(i));
+            }
+            if (free.size() < 2) continue;
+            formed.put(group, free);
+            for (K member : freeMembers) assigned.put(member, group);
+        }
+        return formed;
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static List<EmiIngredient> buildGroupedIngredients(List<? extends EmiIngredient> source, SidebarType type) {
         if (source == null || source.isEmpty()) return List.of();
-        List<EmiIngredient> result = new ArrayList<>(source.size());
         GroupIndex idx = index;
-        Set<StackGroup> addedGroups = Collections.newSetFromMap(new IdentityHashMap<>());
         IdentityHashMap<StackGroup, List<GroupedEmiStack<EmiStack>>> groupMatches = new IdentityHashMap<>();
-
-        Map<EmiIngredient, EmiStack> ingredientToPrimaryStack = new IdentityHashMap<>();
+        IdentityHashMap<StackGroup, List<EmiIngredient>> groupMembers = new IdentityHashMap<>();
         for (EmiIngredient ing : source) {
             if (ing == null) continue;
             EmiStack primary = ing instanceof EmiStack es ? es : (!ing.getEmiStacks().isEmpty() ? ing.getEmiStacks().get(0) : null);
-            if (primary != null) {
-                ingredientToPrimaryStack.put(ing, primary);
-                List<GroupedEmiStack<EmiStack>> variants = idx.stackToGroupedStacks().get(primary);
-                if (variants == null) {
-                    List<GroupedEmiStack<EmiStack>> idVariants = idx.itemToGroupedStacks().get(primary.getId());
-                    if (idVariants != null) {
-                        variants = new ArrayList<>();
-                        for (var v : idVariants) {
-                            if (v.realStack.isEqual(primary, Comparison.compareComponents())) variants.add(v);
-                        }
-                    }
-                }
-                if (variants != null) {
-                    for (var grouped : variants) {
-                        GroupedEmiStack wrapped = new GroupedEmiStack(primary, ing, grouped.stackGroup);
-                        groupMatches.computeIfAbsent(grouped.stackGroup, k -> new ArrayList<>()).add(wrapped);
-                    }
-                }
+            if (primary == null) continue;
+            for (var grouped : variantsOf(idx, primary)) {
+                GroupedEmiStack wrapped = new GroupedEmiStack(primary, ing, grouped.stackGroup);
+                groupMatches.computeIfAbsent(grouped.stackGroup, k -> new ArrayList<>()).add(wrapped);
+                groupMembers.computeIfAbsent(grouped.stackGroup, k -> new ArrayList<>()).add(ing);
             }
         }
+        IdentityHashMap<EmiIngredient, StackGroup> assigned = new IdentityHashMap<>();
+        IdentityHashMap<StackGroup, List<GroupedEmiStack<EmiStack>>> formed = assignGroups(groupMatches, groupMembers, assigned);
 
+        List<EmiIngredient> result = new ArrayList<>(source.size());
+        Set<StackGroup> addedGroups = Collections.newSetFromMap(new IdentityHashMap<>());
         for (EmiIngredient ing : source) {
             if (ing == null) continue;
-            EmiStack primary = ingredientToPrimaryStack.get(ing);
-            if (primary == null) {
+            StackGroup group = assigned.get(ing);
+            if (group == null) {
                 result.add(ing);
                 continue;
             }
-
-            List<GroupedEmiStack<EmiStack>> variants = idx.stackToGroupedStacks().get(primary);
-            if (variants == null) {
-                List<GroupedEmiStack<EmiStack>> idVariants = idx.itemToGroupedStacks().get(primary.getId());
-                if (idVariants != null) {
-                    variants = new ArrayList<>();
-                    for (var v : idVariants) {
-                        if (v.realStack.isEqual(primary, Comparison.compareComponents())) variants.add(v);
-                    }
+            if (!addedGroups.add(group)) continue;
+            List<GroupedEmiStack<EmiStack>> matches = formed.get(group);
+            EmiGroupStack groupStack = new EmiGroupStack(group, new ArrayList<>(matches));
+            groupStack.isExpanded = StackManager.isGroupExpanded(type, group.getId());
+            result.add(groupStack);
+            if (groupStack.isExpanded) {
+                for (GroupedEmiStack<EmiStack> item : matches) {
+                    result.add(item.realIngredient != null ? item.realIngredient : item.realStack);
                 }
             }
-
-            if (variants == null || variants.isEmpty()) {
-                result.add(ing);
-                continue;
-            }
-
-            boolean wasGrouped = false;
-            for (var grouped : variants) {
-                StackGroup group = grouped.stackGroup;
-                List<GroupedEmiStack<EmiStack>> matches = groupMatches.get(group);
-                if (matches == null) continue;
-                if (group.isEnabled && matches.size() >= 2) {
-                    if (addedGroups.add(group)) {
-                        EmiGroupStack groupStack = new EmiGroupStack(group, new ArrayList<>(matches));
-                        groupStack.isExpanded = StackManager.isGroupExpanded(type, group.getId());
-                        if (groupStack.isExpanded) {
-                            result.add(groupStack);
-                            for (GroupedEmiStack<EmiStack> item : matches) {
-                                result.add(item.realIngredient != null ? item.realIngredient : item.realStack);
-                            }
-                        } else {
-                            result.add(groupStack);
-                        }
-                    }
-                    wasGrouped = true;
-                    break;
-                }
-            }
-            if (!wasGrouped) result.add(ing);
         }
         return result;
     }
@@ -623,7 +599,6 @@ public class StackGroupManager {
 
                 if (group.match(stack)) {
                     registerMatch(group, stack, localGroupMap, localItemMap, localStackMap);
-                    break;
                 }
             }
         }
