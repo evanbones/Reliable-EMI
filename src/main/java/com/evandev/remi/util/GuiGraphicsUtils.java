@@ -30,7 +30,10 @@ public class GuiGraphicsUtils {
             Map.entry("widget/scrollbar_track_vanilla", NineSlice.of(16, 6)),
             Map.entry("widget/scrollbar_background_vanilla", NineSlice.of(16, 7)),
             Map.entry("widget/scrollbar_thumb", NineSlice.of(16, 16, 7, 2, 7, 2)),
-            Map.entry("widget/scrollbar_thumb_vanilla", NineSlice.of(16, 16, 6, 2, 6, 2))
+            Map.entry("widget/scrollbar_thumb_vanilla", NineSlice.of(16, 16, 6, 2, 6, 2)),
+            Map.entry("widget/sidebar_background_vanilla", NineSlice.of(36, 9)),
+            Map.entry("widget/sidebar_header_vanilla", NineSlice.of(36, 27, 11, 8, 11, 0)),
+            Map.entry("widget/sidebar_slot_background_vanilla", NineSlice.of(18, 0))
     );
     private static final NineSlice TAB_SLICE = NineSlice.of(32, 9);
 

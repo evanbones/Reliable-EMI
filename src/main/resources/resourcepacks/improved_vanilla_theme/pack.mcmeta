@@ -1,6 +1,7 @@
 {
   "pack": {
     "description": "Improved look of the Vanilla sidebar theme",
-    "pack_format": 15
+    "pack_format": 15,
+    "supported_formats": [15, 34]
   }
 }

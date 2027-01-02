@@ -214,7 +214,7 @@ public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelW
     }
 
     @WrapOperation(method = "drawBackground", at = @At(value = "INVOKE", target = "Ldev/emi/emi/EmiRenderHelper;drawNinePatch(Ldev/emi/emi/runtime/EmiDrawContext;Lnet/minecraft/resources/ResourceLocation;IIIIIIII)V", remap = true))
-    private void addScrollOffsetToScreen(EmiDrawContext context, ResourceLocation texture, int x, int y, int w, int h, int u, int v, int cornerLength, int centerLength, Operation<Void> original) {
+    private void drawBackgroundSprites(EmiDrawContext context, ResourceLocation texture, int x, int y, int w, int h, int u, int v, int cornerLength, int centerLength, Operation<Void> original) {
         if (ResourcePackVanillaThemeOptions.useModernGuiSprites) {
             y -= ResourcePackVanillaThemeOptions.extendBackgroundTop;
             h += ResourcePackVanillaThemeOptions.extendBackgroundTop + ResourcePackVanillaThemeOptions.extendBackgroundBottom;

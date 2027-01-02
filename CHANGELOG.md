@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `exclusions` now works on `remi:tag` stack groups.
+- Added an option to left-align sidebar header text (@Kobber).
+- Added an optional built-in "Improved Vanilla Theme" resource pack for EMI's Vanilla sidebar theme (@Kobber).
+- Resource packs can now customize the Vanilla sidebar theme with a `vanilla_theme_options.json` file:
+    - GUI sprite backgrounds, background size, and header text color and offset (@Kobber).
 
 ### Fixed
 
@@ -25,11 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Items can belong to more than one stack group, searches group them under any group with two or more matches.
-- Searches prefer the stack groups that cover most of their matches, so searching "chest" shows one chests group instead of one per wood type.
+- Searches prefer the stack groups that cover most of their matches, so searching "chest" shows one chests group instead
+  of one per wood type.
 
 ### Fixed
 
-- Opening a container screen for the first time no longer freezes the game when the workstation sidebar is not in use, and is much faster when it is.
+- Opening a container screen for the first time no longer freezes the game when the workstation sidebar is not in use,
+  and is much faster when it is.
 
 ## [4.9.3] - 2026-12-11
 

@@ -8,19 +8,36 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 
 public class ReliableEmiClientNeoForge {
-    public static void register(ModContainer container) {
+    public static void register(IEventBus eventBus, ModContainer container) {
         ReliableEmiConfig.load();
 
         container.registerExtensionPoint(IConfigScreenFactory.class,
                 (minecraft, parent) -> ReliableEmiConfigScreen.createScreen(parent));
 
+        eventBus.addListener(ReliableEmiClientNeoForge::onAddPackFinders);
         NeoForge.EVENT_BUS.addListener(ReliableEmiClientNeoForge::onRegisterClientCommands);
+    }
+
+    private static void onAddPackFinders(AddPackFindersEvent event) {
+        event.addPackFinders(
+                ReliableEmi.res("resourcepacks/improved_vanilla_theme"),
+                PackType.CLIENT_RESOURCES,
+                ReliableEmi.text("resourcepack.improved_vanilla_theme"),
+                PackSource.BUILT_IN,
+                false,
+                Pack.Position.TOP
+        );
     }
 
     private static void onRegisterClientCommands(RegisterClientCommandsEvent event) {

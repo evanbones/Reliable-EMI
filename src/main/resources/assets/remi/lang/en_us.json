@@ -181,6 +181,7 @@
   "remi.configuration.scrollInsteadOfPagination.tooltip": "Disable pages and scroll through items one row at a time instead.",
   "remi.configuration.verticalScrollbar": "Enable Vertical Scrollbar",
   "remi.configuration.verticalScrollbar.tooltip": "In scroll mode, use a vertical scrollbar instead of the default horizontal progress bar.",
+  "remi.resourcepack.improved_vanilla_theme": "REMI - Improved Vanilla Theme",
   "remi.configuration.leftAlignedHeaderText": "Left Aligned Header Text",
   "remi.configuration.leftAlignedHeaderText.tooltip": "Align sidebar header text to the left instead of being centered.",
   "remi.configuration.showTitleInsteadOfPageNumbers": "Show Page Title in Headers",

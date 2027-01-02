@@ -8,10 +8,17 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.AddPackFindersEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.resource.PathPackResources;
 
 public class ReliableEmiClientForge {
     public static void register() {
@@ -22,7 +29,26 @@ public class ReliableEmiClientForge {
                 () -> new ConfigScreenHandler.ConfigScreenFactory(
                         (minecraft, parent) -> ReliableEmiConfigScreen.createScreen(parent)));
 
+        FMLJavaModLoadingContext.get().getModEventBus().addListener(ReliableEmiClientForge::onAddPackFinders);
         MinecraftForge.EVENT_BUS.addListener(ReliableEmiClientForge::onRegisterClientCommands);
+    }
+
+    private static void onAddPackFinders(AddPackFindersEvent event) {
+        if (event.getPackType() != PackType.CLIENT_RESOURCES) return;
+
+        var path = ModList.get().getModFileById(ReliableEmi.MOD_ID).getFile().findResource("resourcepacks/improved_vanilla_theme");
+        Pack pack = Pack.readMetaAndCreate(
+                "mod/" + ReliableEmi.res("resourcepacks/improved_vanilla_theme"),
+                ReliableEmi.text("resourcepack.improved_vanilla_theme"),
+                false,
+                id -> new PathPackResources(id, true, path),
+                PackType.CLIENT_RESOURCES,
+                Pack.Position.TOP,
+                PackSource.BUILT_IN
+        );
+        if (pack != null) {
+            event.addRepositorySource(packs -> packs.accept(pack));
+        }
     }
 
     private static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
