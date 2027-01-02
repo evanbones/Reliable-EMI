@@ -354,6 +354,20 @@ public class EmiStackGroup extends StackGroup {
         //return Component.Serializer.fromJson(name);
     }
 
+    public static Set<ResourceLocation> parseExclusions(JsonObject obj) {
+        Set<ResourceLocation> excluded = new HashSet<>();
+        if (GsonHelper.isArrayNode(obj, "exclusions")) {
+            for (JsonElement e : obj.getAsJsonArray("exclusions")) {
+                for (EmiStack s : getIngredientStacks(deserialize(e))) {
+                    if (s != null && s.getId() != null) {
+                        excluded.add(s.getId());
+                    }
+                }
+            }
+        }
+        return excluded;
+    }
+
     public static EmiStackGroup parse(JsonElement json, ResourceLocation filenameId) {
         try {
             if (!(json instanceof JsonObject obj)) throw new IllegalArgumentException("Not a JSON object");
@@ -385,18 +399,7 @@ public class EmiStackGroup extends StackGroup {
                 throw new IllegalArgumentException("Contents or regex(es) must be present in group configuration.");
             }
 
-            Set<ResourceLocation> excluded = new HashSet<>();
-            if (GsonHelper.isArrayNode(obj, "exclusions")) {
-                for (JsonElement e : obj.getAsJsonArray("exclusions")) {
-                    for (EmiStack s : getIngredientStacks(deserialize(e))) {
-                        if (s != null && s.getId() != null) {
-                            excluded.add(s.getId());
-                        }
-                    }
-                }
-            }
-
-            return new EmiStackGroup(finalId, targets, excluded, regexes, customName);
+            return new EmiStackGroup(finalId, targets, parseExclusions(obj), regexes, customName);
         } catch (Exception e) {
             ReliableEmi.LOGGER.error("Failed to parse stack group {}: {}", filenameId, e.getMessage());
             return null;

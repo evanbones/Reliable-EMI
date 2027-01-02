@@ -1,11 +1,15 @@
 package com.evandev.remi.feature.creativemodetab.gui.itemtab;
 
 import com.evandev.remi.config.ReliableEmiConfig;
+import com.evandev.remi.feature.creativemodetab.CreativeModeTabManager;
 import com.evandev.remi.feature.creativemodetab.gui.CreativeModeTabGui;
 import com.evandev.remi.integration.emi.ScreenManager;
 import com.google.common.collect.ImmutableList;
 import dev.emi.emi.config.SidebarTheme;
 import dev.emi.emi.screen.EmiScreenManager;
+import dev.emi.emi.screen.RecipeScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphics;
 //? if >=1.21 {
 import net.minecraft.client.gui.components.AbstractContainerWidget;
@@ -17,6 +21,9 @@ import net.minecraft.client.gui.components.TabButton;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
+import net.minecraft.client.gui.navigation.ScreenAxis;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -191,6 +198,22 @@ public class ItemTabNavigationBar extends AbstractContainerWidget {
 
     public void setFocusedChild(GuiEventListener child) {
         setFocused(child);
+    }
+
+    @Override
+    public @Nullable ComponentPath nextFocusPath(@NotNull FocusNavigationEvent event) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (!visible || screen == null || screen instanceof RecipeScreen || EmiScreenManager.isDisabled()) return null;
+
+        boolean focused = screen.getFocused() == this;
+        if (event instanceof FocusNavigationEvent.ArrowNavigation arrow
+                && arrow.direction().getAxis() == (isVertical ? ScreenAxis.VERTICAL : ScreenAxis.HORIZONTAL)) {
+            CreativeModeTabManager.selectAdjacentTab(arrow.direction().isPositive() ? 1 : -1);
+        } else if (focused) {
+            return null;
+        }
+        GuiEventListener button = getFocused();
+        return button == null ? null : ComponentPath.path(this, ComponentPath.leaf(button));
     }
 
     @Override

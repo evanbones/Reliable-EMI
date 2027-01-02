@@ -4,6 +4,7 @@ import com.evandev.ReliableEmi;
 import com.evandev.remi.config.ReliableEmiConfig;
 import com.evandev.remi.feature.creativemodetab.gui.CreativeModeTabGui;
 import com.evandev.remi.feature.creativemodetab.gui.itemtab.ItemTab;
+import com.evandev.remi.integration.emi.RemovedStacks;
 import com.evandev.remi.integration.emi.ScreenManager;
 import com.evandev.remi.integration.emi.StackManager;
 import dev.emi.emi.api.stack.EmiIngredient;
@@ -153,6 +154,18 @@ public class CreativeModeTabManager {
         tabItemCache.clear();
         StackManager.invalidateStacks();
         scrollOffset = Math.min(scrollOffset, getMaxScroll());
+        restoreSelectedTab();
+    }
+
+    private static void restoreSelectedTab() {
+        CreativeModeTab tab = currentTab;
+        if (tab == null || tab == indexCreativeModeTab) return;
+        if (creativeModeTabs.contains(tab)) {
+            StackManager.updateSourceStacks(getSourceStacks(tab));
+        } else {
+            currentTab = null;
+            scrollOffset = 0;
+        }
     }
 
     private static boolean hasRecreativeIcon(CreativeModeTab tab) {
@@ -223,12 +236,7 @@ public class CreativeModeTabManager {
             isSelectingVanillaByEmiPlusPlus = false;
         }
 
-        List<EmiStack> sourceStacks = (tab.creativeModeTab() == indexCreativeModeTab)
-                ? StackManager.indexStacks
-                : tab.creativeModeTab().getDisplayItems().stream()
-                .filter(itemStack -> !itemStack.isEmpty())
-                .map(EmiStack::of)
-                .collect(Collectors.toList());
+        List<EmiStack> sourceStacks = getSourceStacks(selectedTab);
 
         if (ScreenManager.isSearching()) {
             StackManager.search(sourceStacks, EmiScreenManager.search.getValue());
@@ -250,6 +258,15 @@ public class CreativeModeTabManager {
         }
 
         EmiScreenManager.recalculate();
+    }
+
+    private static List<EmiStack> getSourceStacks(CreativeModeTab tab) {
+        if (tab == indexCreativeModeTab) return StackManager.indexStacks;
+        return tab.getDisplayItems().stream()
+                .filter(itemStack -> !itemStack.isEmpty())
+                .map(EmiStack::of)
+                .filter(stack -> !RemovedStacks.isRemoved(stack))
+                .collect(Collectors.toList());
     }
 
     private static List<ItemTab> updateTabs() {
@@ -313,6 +330,13 @@ public class CreativeModeTabManager {
             tabBeforeSearch = null;
             if (currentTab == indexCreativeModeTab) selectCreativeModeTab(previous);
         }
+    }
+
+    public static boolean selectAdjacentTab(int direction) {
+        int tabIndex = creativeModeTabs.indexOf(currentTab);
+        int target = tabIndex + direction;
+        if (tabIndex == -1 || target < 0 || target >= creativeModeTabs.size()) return false;
+        return selectCreativeModeTab(creativeModeTabs.get(target));
     }
 
     private static boolean selectCreativeModeTab(CreativeModeTab tab) {

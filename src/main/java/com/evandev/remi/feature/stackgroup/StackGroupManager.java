@@ -53,7 +53,7 @@ public class StackGroupManager {
                 ingredient = EmiIngredient.of(tagKey);
             }
 
-            return new EmiStackGroup(id, tagKey, Set.of(ingredient), Set.of(), List.of(), customName);
+            return new EmiStackGroup(id, tagKey, Set.of(ingredient), EmiStackGroup.parseExclusions(json), List.of(), customName);
         };
         registerType("remi:tag", tagFactory);
         registerType("emixx:tag", tagFactory);
@@ -239,38 +239,35 @@ public class StackGroupManager {
     }
 
     public static void saveGroupConfig(TagKey<?> tagKey, boolean enabled) {
-        Path file = getGroupPath(tagKey);
-        try {
-            Files.createDirectories(file.getParent());
-            JsonObject json = new JsonObject();
-            json.addProperty("type", "remi:tag");
-            json.addProperty("id", getTagGroupId(tagKey).toString());
-            json.addProperty("tag", tagKey.location().toString());
-            json.addProperty("registry", tagKey.registry().location().toString());
-            json.addProperty("enabled", enabled);
-            try (var writer = Files.newBufferedWriter(file)) {
-                new GsonBuilder().setPrettyPrinting().create().toJson(json, writer);
-            }
-        } catch (Exception e) {
-            ReliableEmi.LOGGER.error("Failed to save stack group", e);
-        }
+        saveGroupConfig(getGroupPath(tagKey), getTagGroupId(tagKey), tagKey.location(),
+                tagKey.registry().location().toString(), enabled);
     }
 
     public static void saveGroupConfig(ResourceLocation tag, boolean enabled) {
-        Path file = getGroupPath(tag);
+        saveGroupConfig(getGroupPath(tag), tag, tag, EmiStackGroup.resolveTagRegistry(tag), enabled);
+    }
+
+    private static void saveGroupConfig(Path file, ResourceLocation groupId, ResourceLocation tag, String registry, boolean enabled) {
         try {
             Files.createDirectories(file.getParent());
             JsonObject json = new JsonObject();
-            json.addProperty("type", "remi:tag");
-            json.addProperty("id", tag.toString());
-            json.addProperty("tag", tag.toString());
-            json.addProperty("registry", EmiStackGroup.resolveTagRegistry(tag));
+            if (Files.exists(file)) {
+                try (var reader = Files.newBufferedReader(file)) {
+                    json = JsonParser.parseReader(reader).getAsJsonObject();
+                }
+            }
+            if (isOverrideOnly(json)) {
+                json.addProperty("type", "remi:tag");
+                json.addProperty("id", groupId.toString());
+                json.addProperty("tag", tag.toString());
+                json.addProperty("registry", registry);
+            }
             json.addProperty("enabled", enabled);
             try (var writer = Files.newBufferedWriter(file)) {
-                new GsonBuilder().setPrettyPrinting().create().toJson(json, writer);
+                new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json, writer);
             }
         } catch (Exception e) {
-            ReliableEmi.LOGGER.error("Failed to save stack group", e);
+            ReliableEmi.LOGGER.error("Failed to save stack group {}", file, e);
         }
     }
 
@@ -299,7 +296,7 @@ public class StackGroupManager {
                 if (nameComp != null) lowerName = nameComp.getString().toLowerCase(Locale.ROOT);
             }
 
-            boolean match = lowerId.contains(lower) || lowerName != null && lowerName.contains(lower);
+            boolean match = ReliableEmiConfig.searchById && lowerId.contains(lower) || lowerName != null && lowerName.contains(lower);
 
             if (match) {
                 for (var item : gs.getItems()) {

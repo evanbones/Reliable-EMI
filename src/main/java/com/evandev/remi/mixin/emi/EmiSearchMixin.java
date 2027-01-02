@@ -4,6 +4,8 @@ import com.evandev.remi.config.ReliableEmiConfig;
 import com.evandev.remi.feature.creativemodetab.CreativeModeTabManager;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.search.EmiSearch;
 import net.minecraft.client.searchtree.SuffixArray;
 import org.spongepowered.asm.mixin.Mixin;
@@ -39,6 +41,25 @@ public class EmiSearchMixin {
     )
     private static void wrapAddIdPathToNames(SuffixArray instance, Object object, String contents, Operation<Void> original) {
         if (ReliableEmiConfig.searchById) {
+            original.call(instance, object, contents);
+        }
+    }
+
+    @WrapOperation(
+            method = "bake",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/searchtree/SuffixArray;add(Ljava/lang/Object;Ljava/lang/String;)V",
+                    //? if >=1.21 {
+                    ordinal = 1
+                    //?} else {
+                    /*ordinal = 1,
+                    remap = true
+                    *///?}
+            )
+    )
+    private static void remi$skipIdTooltipLines(SuffixArray instance, Object object, String contents, Operation<Void> original, @Local(name = "stack") EmiStack stack) {
+        if (ReliableEmiConfig.searchById || stack.getId() == null || !contents.equals(stack.getId().toString())) {
             original.call(instance, object, contents);
         }
     }

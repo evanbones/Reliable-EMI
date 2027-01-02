@@ -19,6 +19,7 @@
     "emi.NameQueryMixin",
     "emi.QueryTypeMixin",
     "emi.StackBatcherMixin",
+    "emi.TooltipQueryMixin",
     "emi.accessor.EmiScreenManagerAccessor",
     "minecraft.CreativeModeInventoryScreenMixin",
     "minecraft.EditBoxMixin",
