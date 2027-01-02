@@ -1,0 +1,9 @@
+{
+  "useModernGuiSprites": true,
+  "headerTextOffset": -3,
+  "headerTextColor": "#3f3f3f",
+  "extendBackgroundLeft": 0,
+  "extendBackgroundTop": 0,
+  "extendBackgroundRight": 0,
+  "extendBackgroundBottom": 0
+}

@@ -92,6 +92,10 @@ public class ReliableEmiConfigScreen {
                 v -> ReliableEmiConfig.showTitleInsteadOfPageNumbers = v || ReliableEmiConfig.scrollInsteadOfPagination);
         showTitleInsteadOfPageNumbers.setAvailable(!ReliableEmiConfig.scrollInsteadOfPagination);
 
+        Option<Boolean> leftAlignedHeaderText = createBoolOption("leftAlignedHeaderText", false,
+                () -> ReliableEmiConfig.leftAlignedHeaderText,
+                v -> ReliableEmiConfig.leftAlignedHeaderText = v);
+
         Option<Boolean> verticalScrollbar = createBoolOption("verticalScrollbar", false,
                 () -> ReliableEmiConfig.verticalScrollbar, v -> ReliableEmiConfig.verticalScrollbar = v);
         verticalScrollbar.setAvailable(ReliableEmiConfig.scrollInsteadOfPagination);
@@ -122,6 +126,7 @@ public class ReliableEmiConfigScreen {
                         () -> ReliableEmiConfig.disablePaginationWrapping, v -> ReliableEmiConfig.disablePaginationWrapping = v))
                 .option(scrollInsteadOfPagination)
                 .option(showTitleInsteadOfPageNumbers)
+                .option(leftAlignedHeaderText)
                 .option(verticalScrollbar)
                 .option(createBoolOption("hidePageButtonWhenOnePage", false,
                         () -> ReliableEmiConfig.hidePageButtonWhenOnePage, v -> ReliableEmiConfig.hidePageButtonWhenOnePage = v))

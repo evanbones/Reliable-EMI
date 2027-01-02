@@ -3,6 +3,7 @@ package com.evandev.remi.mixin.emi;
 import com.evandev.remi.feature.creativemodetab.CreativeModeTabManager;
 import com.evandev.remi.feature.stackgroup.StackGroupManager;
 import com.evandev.remi.feature.workstation.WorkstationSidebarManager;
+import com.evandev.remi.gui.ResourcePackVanillaThemeOptions;
 import com.evandev.remi.integration.emi.StackManager;
 import dev.emi.emi.runtime.EmiLog;
 import dev.emi.emi.runtime.EmiReloadManager;
@@ -24,6 +25,7 @@ public class EmiReloadManagerReloadWorkerMixin {
         EmiReloadManager.reloadStep = step;
         EmiReloadManager.reloadWorry = System.currentTimeMillis() + 10_000;
 
+        ResourcePackVanillaThemeOptions.reload();
         StackGroupManager.reload();
         StackManager.reload();
         CreativeModeTabManager.reload();
