@@ -65,6 +65,7 @@ public class ReliableEmiConfig {
     public static boolean hidePageButtonWhenOnePage = false;
     public static boolean incrementalScrollbarFill = false;
     public static boolean verticalScrollbar = false;
+    public static boolean leftAlignedHeaderText = false;
 
     public static boolean searchWidgetAlignWithPanel = false;
     public static int searchWidgetWidth = 0;
@@ -190,6 +191,7 @@ public class ReliableEmiConfig {
                     disablePaginationWrapping = data.disablePaginationWrapping;
                     scrollInsteadOfPagination = data.scrollInsteadOfPagination;
                     showTitleInsteadOfPageNumbers = data.showTitleInsteadOfPageNumbers;
+                    leftAlignedHeaderText = data.leftAlignedHeaderText;
                     hidePageButtonWhenOnePage = data.hidePageButtonWhenOnePage;
                     incrementalScrollbarFill = data.incrementalScrollbarFill;
                     verticalScrollbar = data.verticalScrollbar;
@@ -307,6 +309,7 @@ public class ReliableEmiConfig {
         data.hidePageButtonWhenOnePage = hidePageButtonWhenOnePage;
         data.incrementalScrollbarFill = incrementalScrollbarFill;
         data.verticalScrollbar = verticalScrollbar;
+        data.leftAlignedHeaderText = leftAlignedHeaderText;
         data.searchWidgetAlignWithPanel = searchWidgetAlignWithPanel;
         data.searchWidgetWidth = searchWidgetWidth;
         data.searchWidgetLeftOffset = searchWidgetLeftOffset;
@@ -384,6 +387,7 @@ public class ReliableEmiConfig {
         boolean disablePaginationWrapping = false;
         boolean scrollInsteadOfPagination = false;
         boolean showTitleInsteadOfPageNumbers = false;
+        boolean leftAlignedHeaderText = false;
         boolean hidePageButtonWhenOnePage = false;
         boolean incrementalScrollbarFill = false;
         boolean verticalScrollbar = false;

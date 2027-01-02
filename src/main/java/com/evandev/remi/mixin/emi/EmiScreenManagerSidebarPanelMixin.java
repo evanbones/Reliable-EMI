@@ -1,12 +1,16 @@
 package com.evandev.remi.mixin.emi;
 
+import com.evandev.ReliableEmi;
 import com.evandev.remi.config.ReliableEmiConfig;
 import com.evandev.remi.feature.creativemodetab.gui.CreativeModeTabGui;
+import com.evandev.remi.gui.ResourcePackVanillaThemeOptions;
 import com.evandev.remi.gui.components.ScrollbarWidget;
 import com.evandev.remi.integration.emi.ScreenManager;
+import com.evandev.remi.util.GuiGraphicsUtils;
 import com.evandev.remi.util.SidebarPanelWithScrollOffset;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.emi.emi.api.widget.Bounds;
 import dev.emi.emi.config.SidebarPages;
 import dev.emi.emi.config.SidebarSide;
@@ -19,6 +23,7 @@ import dev.emi.emi.screen.widget.SizedButtonWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -35,7 +40,6 @@ import static com.evandev.remi.integration.emi.ScreenManager.ENTRY_SIZE;
 
 @Mixin(value = EmiScreenManager.SidebarPanel.class, remap = false)
 public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelWithScrollOffset {
-
     @Shadow
     public EmiScreenManager.ScreenSpace space;
 
@@ -104,6 +108,12 @@ public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelW
 
     @Shadow
     public abstract boolean supportsType(SidebarType type);
+
+    @Shadow
+    public boolean header;
+
+    @Shadow
+    public abstract List<EmiScreenManager.ScreenSpace> getSpaces();
 
     public ScrollbarWidget remi$getScrollbarWidget() {
         return this.remi$scrollbar;
@@ -203,6 +213,27 @@ public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelW
         }
     }
 
+    @WrapOperation(method = "drawBackground", at = @At(value = "INVOKE", target = "Ldev/emi/emi/EmiRenderHelper;drawNinePatch(Ldev/emi/emi/runtime/EmiDrawContext;Lnet/minecraft/resources/ResourceLocation;IIIIIIII)V", remap = true))
+    private void addScrollOffsetToScreen(EmiDrawContext context, ResourceLocation texture, int x, int y, int w, int h, int u, int v, int cornerLength, int centerLength, Operation<Void> original) {
+        if (ResourcePackVanillaThemeOptions.useModernGuiSprites) {
+            y -= ResourcePackVanillaThemeOptions.extendBackgroundTop;
+            h += ResourcePackVanillaThemeOptions.extendBackgroundTop + ResourcePackVanillaThemeOptions.extendBackgroundBottom;
+            x -= ResourcePackVanillaThemeOptions.extendBackgroundLeft;
+            w += ResourcePackVanillaThemeOptions.extendBackgroundLeft + ResourcePackVanillaThemeOptions.extendBackgroundRight;
+            GuiGraphicsUtils.blitSprite(context.raw(), ReliableEmi.res("widget/sidebar_background_vanilla"), x, y, w, h);
+            if (header) {
+                GuiGraphicsUtils.blitSprite(context.raw(), ReliableEmi.res("widget/sidebar_header_vanilla"), x, y, w, 18 + theme.verticalPadding);
+            }
+            for (EmiScreenManager.ScreenSpace space : getSpaces()) {
+                RenderSystem.enableBlend();
+                GuiGraphicsUtils.blitSprite(context.raw(), ReliableEmi.res("widget/sidebar_slot_background_vanilla"), space.tx, space.ty, space.tw * ENTRY_SIZE, space.th * ENTRY_SIZE);
+                RenderSystem.disableBlend();
+            }
+        } else {
+            original.call(context, texture, x, y, w, h, u, v, cornerLength, centerLength);
+        }
+    }
+
     @Inject(method = "drawHeader", at = @At("HEAD"))
     private void drawVerticalScrollbar(EmiDrawContext context, int mouseX, int mouseY, float delta, int page, int totalPages, CallbackInfo ci) {
         if (!ReliableEmiConfig.isVerticalScrollbarEnabled()) {
@@ -216,6 +247,9 @@ public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelW
     //?} else
     //@WrapOperation(method = "drawHeader", at = @At(value = "INVOKE", target = "Ldev/emi/emi/EmiRenderHelper;drawScroll(Ldev/emi/emi/runtime/EmiDrawContext;IIIIIII)V"))
     private void drawScrollBar(EmiDrawContext context, int x, int y, int width, int height, int progress, int total, int color, Operation<Void> original) {
+        if (theme == SidebarTheme.VANILLA) {
+            y += ResourcePackVanillaThemeOptions.headerTextOffset;
+        }
         if (ReliableEmiConfig.scrollInsteadOfPagination) {
             if (ReliableEmiConfig.isVerticalScrollbarEnabled()) {
                 return;
@@ -275,7 +309,11 @@ public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelW
 
         int leftBound = space.tx + leftButtonsWidth;
         int rightBound = space.tx + space.tw * ScreenManager.ENTRY_SIZE - rightButtonsWidth;
-        return (leftBound + rightBound) / 2;
+        if (ReliableEmiConfig.leftAlignedHeaderText) {
+            return leftBound;
+        } else {
+            return (leftBound + rightBound) / 2;
+        }
     }
 
     //? if >=1.21 {
@@ -283,15 +321,27 @@ public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelW
     //?} else
     //@WrapOperation(method = "drawHeader", at = @At(value = "INVOKE", target = "Ldev/emi/emi/runtime/EmiDrawContext;drawCenteredText(Lnet/minecraft/network/chat/Component;II)V", remap = true))
     private void verticalCenterHeaderText(EmiDrawContext instance, Component text, int x, int y, Operation<Void> original) {
+        int color = -1;
+        if (theme == SidebarTheme.VANILLA) {
+            y += ResourcePackVanillaThemeOptions.headerTextOffset;
+            color = ResourcePackVanillaThemeOptions.headerTextColor;
+        }
         if (ReliableEmiConfig.isVerticalScrollbarEnabled()) {
             y += 1;
         }
-        original.call(instance, text, x, y);
+        if (ReliableEmiConfig.leftAlignedHeaderText) {
+            instance.drawText(text, x, y, color);
+        } else {
+            instance.drawCenteredText(text, x, y, color);
+        }
     }
 
     @WrapOperation(method = "drawHeader", at = @At(value = "INVOKE", target = "Ldev/emi/emi/runtime/EmiDrawContext;fill(IIIII)V"))
     private void hideHorizontalScrollbar(EmiDrawContext instance, int x, int y, int width, int height, int color, Operation<Void> original) {
         if (!ReliableEmiConfig.isVerticalScrollbarEnabled()) {
+            if (theme == SidebarTheme.VANILLA) {
+                y += ResourcePackVanillaThemeOptions.headerTextOffset;
+            }
             original.call(instance, x, y, width, height, color);
         }
     }
@@ -382,6 +432,11 @@ public abstract class EmiScreenManagerSidebarPanelMixin implements SidebarPanelW
         }
         if (ReliableEmiConfig.isVerticalScrollbarEnabled()) {
             cycle.setY(cycle.getY() + 1);
+        }
+        if (theme == SidebarTheme.VANILLA) {
+            pageLeft.setY(pageLeft.getY() + ResourcePackVanillaThemeOptions.headerTextOffset);
+            pageRight.setY(pageRight.getY() + ResourcePackVanillaThemeOptions.headerTextOffset);
+            cycle.setY(cycle.getY() + ResourcePackVanillaThemeOptions.headerTextOffset);
         }
     }
 
